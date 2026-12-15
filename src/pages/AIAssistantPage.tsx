@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Sparkles, Calendar, DollarSign, Clock, HelpCircle, Loader2, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Sparkles, DollarSign, Clock, HelpCircle, Loader2, ArrowRight, PlusCircle } from 'lucide-react';
 import { generateEventSuggestions, generateVenueAndBudgetRecommendations, generateScheduleAndChecklist } from '../lib/gemini';
+import { isAmplifyConfigured } from '../lib/amplifyClient';
 
 type TabType = 'suggestions' | 'budget' | 'schedule';
 
 export default function AIAssistantPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabType>('suggestions');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string>('');
@@ -450,13 +453,41 @@ export default function AIAssistantPage() {
               </div>
             ) : result ? (
               <div className="flex-grow">
-                <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4 mb-6">
                   <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
                     AI Recommendation
                   </span>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold">
-                    <Sparkles className="h-3 w-3" />
-                    Gemini 2.5 Flash
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold">
+                      <Sparkles className="h-3 w-3" />
+                      {isAmplifyConfigured() ? 'AWS Lambda / Bedrock' : 'Gemini 2.5 Flash'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const normalizedType =
+                          eventType.toLowerCase().includes('wedding')
+                            ? 'Wedding'
+                            : eventType.toLowerCase().includes('birthday')
+                              ? 'Birthday'
+                              : eventType.toLowerCase().includes('corporate')
+                                ? 'Corporate'
+                                : eventType.toLowerCase().includes('party')
+                                  ? 'Casual Party'
+                                  : 'Other';
+                        navigate('/create-event', {
+                          state: {
+                            eventType: normalizedType,
+                            prefillTitle: `${vibe ? vibe + ' ' : ''}${eventType}`,
+                            prefillDescription: result.slice(0, 1200),
+                          },
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
+                    >
+                      <PlusCircle className="h-3.5 w-3.5" />
+                      Create Event with This Plan
+                    </button>
                   </div>
                 </div>
                 <div className="prose max-w-none text-gray-700">

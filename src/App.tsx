@@ -15,13 +15,15 @@ import VendorComparePage from './pages/VendorComparePage';
 import VendorBookingsPage from './pages/VendorBookingsPage';
 import AdminPage from './pages/AdminPage';
 import ProfilePage from './pages/ProfilePage';
+import ErrorBoundary from './components/ErrorBoundary';
 import { EventProvider } from './context/EventContext';
 import { VendorProvider } from './context/VendorContext';
 
 function App() {
   return (
-    <Router>
-      <EventProvider>
+    <ErrorBoundary>
+      <Router>
+        <EventProvider>
         <VendorProvider>
           <Toaster position="top-right" />
           <Routes>
@@ -44,7 +46,8 @@ function App() {
           </Routes>
         </VendorProvider>
       </EventProvider>
-    </Router>
+      </Router>
+    </ErrorBoundary>
   );
 }
 

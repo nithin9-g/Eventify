@@ -49,13 +49,8 @@ export default function AdminPage() {
           <div>
             <h2 className="text-2xl font-black">Admin Access Restricted</h2>
             <p className="text-xs text-slate-400 mt-1">
-              Please sign in with administrator credentials to view the Eventify Admin Panel.
+              Please sign in with an administrator account to access the Eventify Admin Panel.
             </p>
-          </div>
-
-          <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700 text-left text-xs font-mono space-y-1 text-slate-300">
-            <div>Email: <span className="text-indigo-400 font-bold">admin.Eventify.01@gmail.com</span></div>
-            <div>Password: <span className="text-indigo-400 font-bold">Asd@1234</span></div>
           </div>
 
           <button

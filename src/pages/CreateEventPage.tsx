@@ -7,22 +7,28 @@ type EventType = 'Wedding' | 'Birthday' | 'Corporate' | 'Casual Party' | 'Other'
 
 interface LocationState {
   eventType?: EventType;
+  prefillTitle?: string;
+  prefillDescription?: string;
 }
 
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { eventType: preselectedType } = (location.state as LocationState) || {};
+  const {
+    eventType: preselectedType,
+    prefillTitle,
+    prefillDescription,
+  } = (location.state as LocationState) || {};
   const { addEvent } = useEvent();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [eventData, setEventData] = useState({
-    title: '',
+    title: prefillTitle || '',
     type: preselectedType || 'Wedding',
     date: '',
     time: '',
     location: '',
-    description: '',
+    description: prefillDescription || '',
     imageUrl: 'https://cdn.dorahacks.io/static/files/18782344902425831ed226c41509b6a3.png',
   });
 

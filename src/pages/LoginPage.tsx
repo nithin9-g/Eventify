@@ -20,10 +20,8 @@ const LoginPage = () => {
   const { setAdminAuthenticated } = useVendor();
   const navigate = useNavigate();
 
-  const HARDCODED_ADMIN = {
-    email: 'admin.Eventify.01@gmail.com',
-    password: 'Asd@1234'
-  };
+  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || '';
+  const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD || '';
 
   const handleResendConfirmation = async () => {
     try {
@@ -53,8 +51,13 @@ const LoginPage = () => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // 1. Hardcoded Admin Authentication Check
-    if (cleanEmail === HARDCODED_ADMIN.email.toLowerCase() && password === HARDCODED_ADMIN.password) {
+    // 1. Optional Environment-Configured Admin Check
+    if (
+      adminEmail &&
+      adminPassword &&
+      cleanEmail === adminEmail.trim().toLowerCase() &&
+      password === adminPassword
+    ) {
       setLoading(false);
       setAdminAuthenticated(true);
       toast.success('Welcome back, Eventify Administrator!', { duration: 4000 });
@@ -64,7 +67,7 @@ const LoginPage = () => {
 
     // 2. Regular User Supabase Auth
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
@@ -106,6 +109,13 @@ const LoginPage = () => {
         throw error;
       }
 
+      if (data.user?.app_metadata?.role === 'admin') {
+        setAdminAuthenticated(true);
+        toast.success('Welcome back, Eventify Administrator!', { duration: 4000 });
+        navigate('/admin');
+        return;
+      }
+
       toast.success('Successfully logged in!');
       navigate('/');
     } catch (error: any) {
@@ -127,14 +137,6 @@ const LoginPage = () => {
     setResetLoading(true);
 
     try {
-      // Check if resetting hardcoded admin email
-      if (resetEmail.trim().toLowerCase() === HARDCODED_ADMIN.email.toLowerCase()) {
-        await new Promise(res => setTimeout(res, 1000));
-        setResetSuccess(true);
-        toast.success(`Password reset instructions sent to ${HARDCODED_ADMIN.email}`);
-        return;
-      }
-
       // Supabase password reset request
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
         redirectTo: `${window.location.origin}/login`,
