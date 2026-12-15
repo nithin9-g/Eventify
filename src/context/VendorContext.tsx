@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import {
   Vendor,
-  VendorCategory,
   VendorBooking,
   VendorReview,
   VendorChatMessage,
@@ -10,7 +9,6 @@ import {
 } from '../types/vendorTypes';
 import { MOCK_VENDORS } from '../data/mockVendors';
 import { aiVendorMatch } from '../lib/gemini';
-import { getAmplifyDataClient } from '../lib/amplifyClient';
 
 interface VendorContextType {
   vendors: Vendor[];
@@ -119,80 +117,6 @@ export const VendorProvider: React.FC<{ children: React.ReactNode }> = ({
     localStorage.setItem(STORAGE_KEYS.ADMIN, JSON.stringify(adminMode));
   }, [adminMode]);
 
-  // Sync VendorBookings & VendorChatMessages with AWS AppSync + DynamoDB when Amplify is active
-  useEffect(() => {
-    const client = getAmplifyDataClient();
-    if (!client) return;
-
-    const bookingSub = client.models.VendorBooking.observeQuery().subscribe({
-      next: ({ items }) => {
-        if (!items) return;
-        const mapped: VendorBooking[] = items.map((item) => ({
-          id: item.id,
-          vendorId: item.vendorId,
-          vendorName: item.vendorName,
-          vendorCategory: item.vendorCategory as VendorCategory,
-          vendorPhoto: item.vendorPhoto || '',
-          vendorCity: item.vendorCity || '',
-          eventId: item.eventId || undefined,
-          eventTitle: item.eventTitle,
-          organizerId: item.organizerId,
-          organizerName: item.organizerName,
-          organizerEmail: item.organizerEmail,
-          packageId: item.packageId,
-          packageName: item.packageName,
-          packageTier: item.packageTier as VendorBooking['packageTier'],
-          totalAmount: item.totalAmount,
-          advanceAmount: item.advanceAmount,
-          paidAmount: item.paidAmount,
-          paymentType: item.paymentType as VendorBooking['paymentType'],
-          paymentStatus: item.paymentStatus as VendorBooking['paymentStatus'],
-          bookingStatus: item.bookingStatus as VendorBooking['bookingStatus'],
-          bookingDate: item.bookingDate,
-          venueAddress: item.venueAddress || '',
-          notes: item.notes || '',
-          createdAt: item.createdAt,
-          commissionAmount: item.commissionAmount,
-        }));
-        mapped.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        setBookings(mapped);
-      },
-      error: (err) => {
-        console.warn('Amplify VendorBooking subscription error:', err);
-      },
-    });
-
-    const chatSub = client.models.VendorChatMessage.observeQuery().subscribe({
-      next: ({ items }) => {
-        if (!items) return;
-        const grouped: Record<string, VendorChatMessage[]> = {};
-        for (const item of items) {
-          const msg: VendorChatMessage = {
-            id: item.id,
-            bookingId: item.bookingId,
-            sender: item.sender as VendorChatMessage['sender'],
-            senderName: item.senderName,
-            text: item.text,
-            timestamp: item.timestamp,
-          };
-          if (!grouped[msg.bookingId]) {
-            grouped[msg.bookingId] = [];
-          }
-          grouped[msg.bookingId].push(msg);
-        }
-        setChatMessages(grouped);
-      },
-      error: (err) => {
-        console.warn('Amplify VendorChatMessage subscription error:', err);
-      },
-    });
-
-    return () => {
-      bookingSub.unsubscribe();
-      chatSub.unsubscribe();
-    };
-  }, []);
-
   const toggleShortlist = (vendorId: string) => {
     setShortlist((prev) => {
       if (prev.includes(vendorId)) {
@@ -236,20 +160,6 @@ export const VendorProvider: React.FC<{ children: React.ReactNode }> = ({
       ...prev,
       [bookingId]: [...(prev[bookingId] || []), newMessage],
     }));
-
-    const client = getAmplifyDataClient();
-    if (client) {
-      client.models.VendorChatMessage.create({
-        id: newMessage.id,
-        bookingId: newMessage.bookingId,
-        sender: newMessage.sender,
-        senderName: newMessage.senderName,
-        text: newMessage.text,
-        timestamp: newMessage.timestamp,
-      }).catch((err) => {
-        console.warn('Failed to persist chat message to Amplify DynamoDB:', err);
-      });
-    }
   };
 
   const createBooking = async (
@@ -264,43 +174,6 @@ export const VendorProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     setBookings((prev) => [newBooking, ...prev]);
-
-    const client = getAmplifyDataClient();
-    if (client) {
-      try {
-        await client.models.VendorBooking.create({
-          id: newBooking.id,
-          bookingRef: newBooking.id,
-          vendorId: newBooking.vendorId,
-          vendorName: newBooking.vendorName,
-          vendorCategory: newBooking.vendorCategory,
-          vendorPhoto: newBooking.vendorPhoto,
-          vendorCity: newBooking.vendorCity,
-          eventId: newBooking.eventId,
-          eventTitle: newBooking.eventTitle,
-          organizerId: newBooking.organizerId,
-          organizerName: newBooking.organizerName,
-          organizerEmail: newBooking.organizerEmail,
-          packageId: newBooking.packageId,
-          packageName: newBooking.packageName,
-          packageTier: newBooking.packageTier,
-          totalAmount: newBooking.totalAmount,
-          advanceAmount: newBooking.advanceAmount,
-          paidAmount: newBooking.paidAmount,
-          paymentType: newBooking.paymentType,
-          paymentStatus: newBooking.paymentStatus,
-          bookingStatus: newBooking.bookingStatus,
-          bookingDate: newBooking.bookingDate,
-          venueAddress: newBooking.venueAddress,
-          notes: newBooking.notes,
-          commissionAmount: newBooking.commissionAmount,
-          createdAt: newBooking.createdAt,
-        });
-      } catch (err) {
-        console.warn('Failed to persist booking to Amplify DynamoDB:', err);
-      }
-    }
-
     toast.success(`Booking request submitted to ${bookingData.vendorName}!`);
 
     sendChatMessage(
@@ -319,26 +192,13 @@ export const VendorProvider: React.FC<{ children: React.ReactNode }> = ({
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, bookingStatus: status } : b))
     );
-
-    const client = getAmplifyDataClient();
-    if (client) {
-      client.models.VendorBooking.update({
-        id: bookingId,
-        bookingStatus: status,
-      }).catch((err) => {
-        console.warn('Failed to update booking status in Amplify DynamoDB:', err);
-      });
-    }
-
     toast.success(`Booking status updated to ${status.toUpperCase()}`);
   };
 
   const payRemainingBalance = (bookingId: string) => {
-    let targetTotal = 0;
     setBookings((prev) =>
       prev.map((b) => {
         if (b.id === bookingId) {
-          targetTotal = b.totalAmount;
           return {
             ...b,
             paidAmount: b.totalAmount,
@@ -348,18 +208,6 @@ export const VendorProvider: React.FC<{ children: React.ReactNode }> = ({
         return b;
       })
     );
-
-    const client = getAmplifyDataClient();
-    if (client && targetTotal > 0) {
-      client.models.VendorBooking.update({
-        id: bookingId,
-        paidAmount: targetTotal,
-        paymentStatus: 'paid',
-      }).catch((err) => {
-        console.warn('Failed to update payment in Amplify DynamoDB:', err);
-      });
-    }
-
     toast.success('Remaining balance paid successfully!');
   };
 

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, DollarSign, Clock, HelpCircle, Loader2, ArrowRight, PlusCircle } from 'lucide-react';
 import { generateEventSuggestions, generateVenueAndBudgetRecommendations, generateScheduleAndChecklist } from '../lib/gemini';
-import { isAmplifyConfigured } from '../lib/amplifyClient';
 
 type TabType = 'suggestions' | 'budget' | 'schedule';
 
@@ -460,7 +459,7 @@ export default function AIAssistantPage() {
                   <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold">
                       <Sparkles className="h-3 w-3" />
-                      {isAmplifyConfigured() ? 'AWS Lambda / Bedrock' : 'Gemini 2.5 Flash'}
+                      Gemini 2.5 Flash
                     </div>
                     <button
                       type="button"

@@ -1,4 +1,3 @@
-import { getAmplifyDataClient } from './amplifyClient';
 import { Vendor, AIVendorMatchResult } from '../types/vendorTypes';
 
 const API_URL =
@@ -8,36 +7,10 @@ function getApiKey() {
   const key = import.meta.env.VITE_GEMINI_API_KEY;
   if (!key || key === 'YOUR_GEMINI_API_KEY_HERE') {
     throw new Error(
-      'AI backend is not configured. Configure AWS Amplify Lambda/Bedrock or add VITE_GEMINI_API_KEY to your .env file.'
+      'Gemini API key is not configured. Please add VITE_GEMINI_API_KEY to your .env file.'
     );
   }
   return key;
-}
-
-async function callAmplifyPlanner(args: {
-  mode: 'suggestions' | 'budget' | 'schedule' | 'vendorMatch';
-  eventType?: string;
-  guestCount?: string;
-  vibe?: string;
-  budget?: string;
-  durationHours?: string;
-  hostRole?: string;
-  promptText?: string;
-}): Promise<string | null> {
-  const client = getAmplifyDataClient();
-  if (!client) return null;
-
-  try {
-    const response = await client.queries.generateEventPlan(args);
-    if (response.errors?.length) {
-      console.warn('Amplify AI query errors:', response.errors);
-      return null;
-    }
-    return response.data || null;
-  } catch (err) {
-    console.warn('Amplify AI Lambda call failed, falling back:', err);
-    return null;
-  }
 }
 
 async function fetchFromGemini(
@@ -91,14 +64,6 @@ export async function generateEventSuggestions(
   guestCount: string,
   vibe: string
 ): Promise<string> {
-  const amplifyResult = await callAmplifyPlanner({
-    mode: 'suggestions',
-    eventType,
-    guestCount,
-    vibe,
-  });
-  if (amplifyResult) return amplifyResult;
-
   const systemInstruction =
     'You are Eventify AI, a professional event planner. Give suggestions in a beautifully formatted markdown format. Use bullet points, bold text, and lists. Do not include a conversational intro or outro; start directly with the content. Make it feel premium, creative, and engaging.';
 
@@ -121,14 +86,6 @@ export async function generateVenueAndBudgetRecommendations(
   budget: string,
   guestCount: string
 ): Promise<string> {
-  const amplifyResult = await callAmplifyPlanner({
-    mode: 'budget',
-    eventType,
-    budget,
-    guestCount,
-  });
-  if (amplifyResult) return amplifyResult;
-
   const systemInstruction =
     'You are Eventify AI, a smart financial and logistics planner for events. Give suggestions in a beautifully formatted markdown format. Use tables for budget breakdowns. Do not include a conversational intro or outro; start directly with the content.';
 
@@ -150,14 +107,6 @@ export async function generateScheduleAndChecklist(
   durationHours: string,
   hostRole: string
 ): Promise<string> {
-  const amplifyResult = await callAmplifyPlanner({
-    mode: 'schedule',
-    eventType,
-    durationHours,
-    hostRole,
-  });
-  if (amplifyResult) return amplifyResult;
-
   const systemInstruction =
     'You are Eventify AI, an expert coordinator. Give output in a beautifully formatted markdown format. Use task lists [ ] and timelines. Do not include a conversational intro or outro; start directly with the content.';
 
@@ -203,14 +152,7 @@ export async function aiVendorMatch(
   ];
 
   try {
-    let rawAiResponse = await callAmplifyPlanner({
-      mode: 'vendorMatch',
-      promptText,
-      budget: String(targetBudget),
-    });
-
-    if (!rawAiResponse) {
-      const systemInstruction = `You are Eventify AI Vendor Concierge. You analyze user event requirements and recommend the optimal vendor combination within budget.
+    const systemInstruction = `You are Eventify AI Vendor Concierge. You analyze user event requirements and recommend the optimal vendor combination within budget.
 
 Return ONLY a JSON object strictly following this structure:
 {
@@ -221,13 +163,12 @@ Return ONLY a JSON object strictly following this structure:
   "savingsTips": ["Tip 1", "Tip 2"]
 }`;
 
-      const prompt = `Analyze this user request: "${promptText}". Target budget is ₹${targetBudget}.
+    const prompt = `Analyze this user request: "${promptText}". Target budget is ₹${targetBudget}.
 Available vendor categories in Eventify: Catering, Photography, Decoration, DJ, Makeup, Venue, Event Planner, Bakery, Sound.
 
 Provide budget allocation and advice in JSON.`;
-      rawAiResponse = await fetchFromGemini(prompt, systemInstruction);
-    }
 
+    const rawAiResponse = await fetchFromGemini(prompt, systemInstruction);
     const jsonMatch = rawAiResponse.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
@@ -237,7 +178,7 @@ Provide budget allocation and advice in JSON.`;
     }
   } catch (err) {
     console.warn(
-      'AI call failed for vendor match, using smart local rule engine fallback:',
+      'Gemini API call failed for AI vendor match, using smart local rule engine fallback:',
       err
     );
   }
